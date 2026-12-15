@@ -17,9 +17,19 @@ public sealed class TaskUpdatesHub : Hub<ITaskUpdatesClient>
 
     public override async Task OnConnectedAsync()
     {
-        var group = Context.User?.IsInRole(RoleNames.Admin) == true
-            ? Administrators
-            : UserGroup(Context.UserIdentifier!);
+        var group = Administrators;
+        if (Context.User?.IsInRole(RoleNames.Admin) != true)
+        {
+            var userId = Context.UserIdentifier;
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                Context.Abort();
+                return;
+            }
+
+            group = UserGroup(userId);
+        }
+
         await Groups.AddToGroupAsync(Context.ConnectionId, group, Context.ConnectionAborted);
         await Clients.Caller.TasksChanged();
     }

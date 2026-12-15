@@ -23,6 +23,7 @@ public sealed class TaskExceptionHandler(IProblemDetailsService problems) : IExc
             return false;
 
         context.Response.StatusCode = status;
-        return await problems.TryWriteAsync(new ProblemDetailsContext { HttpContext = context, ProblemDetails = problem });
+        await problems.TryWriteAsync(new ProblemDetailsContext { HttpContext = context, ProblemDetails = problem });
+        return true;
     }
 }

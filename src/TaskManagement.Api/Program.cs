@@ -16,7 +16,8 @@ builder.Services.AddSerilog((_, logger) => logger
     .MinimumLevel.Information()
     .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
     .Enrich.FromLogContext()
-    .WriteTo.Console(new Serilog.Formatting.Json.JsonFormatter(renderMessage: true)));
+    .WriteTo.Async(sink => sink.Console(new Serilog.Formatting.Json.JsonFormatter(renderMessage: true)),
+        bufferSize: 10_000, blockWhenFull: false));
 
 builder.Services.AddProblemDetails(options =>
 {

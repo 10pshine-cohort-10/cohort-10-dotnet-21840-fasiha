@@ -23,11 +23,13 @@ public sealed class TaskUpdatesTests(TaskApiFactory app) : IClassFixture<TaskApi
         using var admin = await app.SignInAdminAsync("live-admin@example.test");
         using var assignee = await app.SignInNewUserAsync(assigneeEmail, "Live Assignee");
         using var outsider = await app.SignInNewUserAsync(outsiderEmail, "Live Outsider");
-        var profile = (await assignee.GetFromJsonAsync<AccountProfile>("/api/account/me", timeout.Token))!;
+        var profile = await assignee.GetFromJsonAsync<AccountProfile>("/api/account/me", timeout.Token);
+        Assert.NotNull(profile);
         using var created = await TaskApiFactory.SendAsync(admin, HttpMethod.Post, "/api/tasks",
             new { title = "Live assignment", assigneeId = profile.Id });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-        var task = (await created.Content.ReadFromJsonAsync<TaskDetail>(TaskApiFactory.Json, timeout.Token))!;
+        var task = await created.Content.ReadFromJsonAsync<TaskDetail>(TaskApiFactory.Json, timeout.Token);
+        Assert.NotNull(task);
 
         await using var assigneeConnection = await ConnectAsync(assignee, assigneeEmail);
         await using var outsiderConnection = await ConnectAsync(outsider, outsiderEmail);
@@ -42,7 +44,8 @@ public sealed class TaskUpdatesTests(TaskApiFactory app) : IClassFixture<TaskApi
         Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
         await assigneeUpdates.ReadAsync(timeout.Token);
         var refreshed = await assignee.GetFromJsonAsync<TaskDetail>($"/api/tasks/{task.Id}", TaskApiFactory.Json, timeout.Token);
-        Assert.Equal(WorkStatus.Completed, refreshed!.Status);
+        Assert.NotNull(refreshed);
+        Assert.Equal(WorkStatus.Completed, refreshed.Status);
         using var noBroadcast = new CancellationTokenSource(TimeSpan.FromMilliseconds(400));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => { await outsiderUpdates.ReadAsync(noBroadcast.Token); });
     }

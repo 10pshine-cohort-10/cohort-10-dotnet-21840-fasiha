@@ -64,5 +64,15 @@ public sealed class TasksController(TaskService tasks, IOptions<JsonOptions> jso
         return NoContent();
     }
 
-    private TaskActor Actor => new(User.FindFirstValue(ClaimTypes.NameIdentifier)!, User.IsInRole(RoleNames.Admin));
+    private TaskActor Actor
+    {
+        get
+        {
+            var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrWhiteSpace(id))
+                throw new TaskProblem(StatusCodes.Status401Unauthorized, "Your session is missing an account identifier. Sign in again.");
+
+            return new TaskActor(id, User.IsInRole(RoleNames.Admin));
+        }
+    }
 }

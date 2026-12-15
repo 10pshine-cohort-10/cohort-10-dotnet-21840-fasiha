@@ -93,8 +93,9 @@ public sealed class TaskApiFactory : WebApplicationFactory<Program>, IAsyncLifet
     public static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpMethod method, string path, object? data = null)
     {
         var csrf = await client.GetFromJsonAsync<CsrfResponse>("/api/account/csrf");
+        Assert.NotNull(csrf);
         using var request = new HttpRequestMessage(method, path);
-        request.Headers.Add("X-CSRF-TOKEN", csrf!.Token);
+        request.Headers.Add("X-CSRF-TOKEN", csrf.Token);
         if (data is not null)
             request.Content = JsonContent.Create(data, options: Json);
         return await client.SendAsync(request);

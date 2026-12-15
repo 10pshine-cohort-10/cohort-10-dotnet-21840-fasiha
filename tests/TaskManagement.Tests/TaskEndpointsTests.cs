@@ -27,7 +27,9 @@ public sealed class TaskEndpointsTests(TaskApiFactory app) : IClassFixture<TaskA
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var task = await ReadAsync<TaskDetail>(created);
         var path = $"/api/tasks/{task.Id}";
-        Assert.EndsWith(path, created.Headers.Location!.ToString());
+        var location = created.Headers.Location;
+        Assert.NotNull(location);
+        Assert.EndsWith(path, location.ToString());
         Assert.True(task.CanManage);
         Assert.Equal(task.Creator, task.Assignee);
         Assert.Equal(draft.DueDate, task.DueDate);
@@ -119,9 +121,17 @@ public sealed class TaskEndpointsTests(TaskApiFactory app) : IClassFixture<TaskA
         Assert.Equal(0, (await GetAsync<TaskCounts>(outsider, "/api/tasks/counts")).InProgress);
     }
 
-    private static async Task<T> GetAsync<T>(HttpClient client, string path) =>
-        (await client.GetFromJsonAsync<T>(path, TaskApiFactory.Json))!;
+    private static async Task<T> GetAsync<T>(HttpClient client, string path) where T : class
+    {
+        var value = await client.GetFromJsonAsync<T>(path, TaskApiFactory.Json);
+        Assert.NotNull(value);
+        return value;
+    }
 
-    private static async Task<T> ReadAsync<T>(HttpResponseMessage response) =>
-        (await response.Content.ReadFromJsonAsync<T>(TaskApiFactory.Json))!;
+    private static async Task<T> ReadAsync<T>(HttpResponseMessage response) where T : class
+    {
+        var value = await response.Content.ReadFromJsonAsync<T>(TaskApiFactory.Json);
+        Assert.NotNull(value);
+        return value;
+    }
 }

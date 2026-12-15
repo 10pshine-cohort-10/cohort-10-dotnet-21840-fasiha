@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from './api.js';
 import { useTaskRevision } from './taskUpdates.jsx';
 import { dateLabel, ErrorMessage, Loading, priorities, PriorityPill, statuses, StatusPill, timestampLabel, useResource } from './common.jsx';
@@ -9,8 +9,25 @@ function EnumOptions({ options }) {
   return Object.entries(options).map(([value, label]) => <option key={value} value={value}>{label}</option>);
 }
 
-function TaskDetailCard({ initialTask, reload }) {
+function useCaptureNavigation() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const active = useRef(null);
+
+  useLayoutEffect(() => {
+    active.current = {};
+    return () => { active.current = null; };
+  }, [location]);
+
+  return () => {
+    const origin = active.current;
+    return (path) => {
+      if (origin && active.current === origin) navigate(path, { replace: true });
+    };
+  };
+}
+
+function TaskDetailCard({ initialTask, reload, captureNavigation }) {
   const [task, setTask] = useState(initialTask);
   const [selectedStatus, setSelectedStatus] = useState(task.status);
   const [error, setError] = useState(null);
@@ -33,11 +50,12 @@ function TaskDetailCard({ initialTask, reload }) {
 
   async function remove() {
     if (!window.confirm('Remove this task from the workspace?')) return;
+    const navigateIfActive = captureNavigation();
     setSaving(true);
     setError(null);
     try {
       await api.deleteTask(task.id, task.version);
-      navigate('/tasks', { replace: true });
+      navigateIfActive('/tasks');
     } catch (failure) {
       setError(failure);
     } finally {
@@ -80,11 +98,12 @@ function TaskDetailCard({ initialTask, reload }) {
 
 export function TaskDetails() {
   const { id } = useParams();
+  const captureNavigation = useCaptureNavigation();
   const load = useCallback((signal) => api.task(id, signal), [id]);
   const result = useResource(load, id, useTaskRevision());
   if (result.state === 'loading') return <Loading />;
   if (result.state === 'error') return <><Link to="/tasks" className="text-link breadcrumb">All tasks</Link><ErrorMessage error={result.error} retry={result.error.status === 404 ? undefined : result.retry} /></>;
-  return <TaskDetailCard key={result.data.version} initialTask={result.data} reload={result.retry} />;
+  return <TaskDetailCard key={result.data.version} initialTask={result.data} reload={result.retry} captureNavigation={captureNavigation} />;
 }
 
 function AssigneeFields({ selection, onSelect }) {
@@ -115,7 +134,7 @@ function AssigneeFields({ selection, onSelect }) {
 function TaskForm({ task, user, reload }) {
   const isAdmin = user.roles.includes('Admin');
   const isEditing = Boolean(task);
-  const navigate = useNavigate();
+  const captureNavigation = useCaptureNavigation();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [assignee, setAssignee] = useState(task ? task.assignee : isAdmin ? null : user);
@@ -130,6 +149,7 @@ function TaskForm({ task, user, reload }) {
       return;
     }
 
+    const navigateIfActive = captureNavigation();
     setSaving(true);
     setError(null);
     const input = {
@@ -145,7 +165,7 @@ function TaskForm({ task, user, reload }) {
       const saved = isEditing
         ? await api.updateTask(task.id, { ...input, version: task.version })
         : await api.createTask(input);
-      navigate('/tasks/' + saved.id, { replace: true });
+      navigateIfActive('/tasks/' + saved.id);
     } catch (failure) {
       setError(failure);
     } finally {

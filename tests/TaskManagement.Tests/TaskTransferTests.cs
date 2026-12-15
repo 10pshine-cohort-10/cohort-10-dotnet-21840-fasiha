@@ -13,7 +13,8 @@ public sealed class TaskTransferTests(TaskApiFactory app) : IClassFixture<TaskAp
     {
         using var admin = await app.SignInAdminAsync("transfer-admin@example.test");
         using var user = await app.SignInNewUserAsync("transfer-user@example.test", "Export User");
-        var account = (await user.GetFromJsonAsync<AccountProfile>("/api/account/me"))!;
+        var account = await user.GetFromJsonAsync<AccountProfile>("/api/account/me");
+        Assert.NotNull(account);
         var draft = new TaskInput
         {
             Title = "Quarterly review",
@@ -39,18 +40,24 @@ public sealed class TaskTransferTests(TaskApiFactory app) : IClassFixture<TaskAp
         var row = Assert.Single(parsed.RootElement.GetProperty("tasks").EnumerateArray());
         Assert.False(row.TryGetProperty("id", out _));
         Assert.False(row.TryGetProperty("assigneeId", out _));
-        var file = JsonSerializer.Deserialize<TaskFile>(json, TaskApiFactory.Json)!;
+        var file = JsonSerializer.Deserialize<TaskFile>(json, TaskApiFactory.Json);
+        Assert.NotNull(file);
         Assert.Equal(1, file.Version);
-        Assert.Equal(draft.Title, Assert.Single(file.Tasks!)!.Title);
+        Assert.NotNull(file.Tasks);
+        var exported = Assert.Single(file.Tasks);
+        Assert.NotNull(exported);
+        Assert.Equal(draft.Title, exported.Title);
 
         using var uploaded = await TaskApiFactory.SendAsync(user, HttpMethod.Post, "/api/tasks/import", file);
         Assert.Equal(HttpStatusCode.OK, uploaded.StatusCode);
         var result = await uploaded.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(1, result.GetProperty("imported").GetInt32());
-        var list = (await user.GetFromJsonAsync<TaskPage>("/api/tasks?search=Quarterly", TaskApiFactory.Json))!;
+        var list = await user.GetFromJsonAsync<TaskPage>("/api/tasks?search=Quarterly", TaskApiFactory.Json);
+        Assert.NotNull(list);
         Assert.Equal(2, list.Total);
         var copyId = Assert.Single(list.Items, item => item.Id != original.Id).Id;
-        var copy = (await user.GetFromJsonAsync<TaskDetail>($"/api/tasks/{copyId}", TaskApiFactory.Json))!;
+        var copy = await user.GetFromJsonAsync<TaskDetail>($"/api/tasks/{copyId}", TaskApiFactory.Json);
+        Assert.NotNull(copy);
         Assert.Equal(draft.Description, copy.Description);
         Assert.Equal(draft.Category, copy.Category);
         Assert.Equal(draft.DueDate, copy.DueDate);
@@ -77,7 +84,8 @@ public sealed class TaskTransferTests(TaskApiFactory app) : IClassFixture<TaskAp
             tasks = new[] { new { title = "Valid title" } }
         });
         Assert.Equal(HttpStatusCode.BadRequest, unsupported.StatusCode);
-        var list = (await user.GetFromJsonAsync<TaskPage>("/api/tasks", TaskApiFactory.Json))!;
+        var list = await user.GetFromJsonAsync<TaskPage>("/api/tasks", TaskApiFactory.Json);
+        Assert.NotNull(list);
         Assert.Empty(list.Items);
     }
 
@@ -85,6 +93,8 @@ public sealed class TaskTransferTests(TaskApiFactory app) : IClassFixture<TaskAp
     {
         using var response = await TaskApiFactory.SendAsync(client, HttpMethod.Post, "/api/tasks", task);
         response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<TaskDetail>(TaskApiFactory.Json))!;
+        var created = await response.Content.ReadFromJsonAsync<TaskDetail>(TaskApiFactory.Json);
+        Assert.NotNull(created);
+        return created;
     }
 }
